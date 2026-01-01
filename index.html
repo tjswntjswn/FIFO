@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project FIFO : 우리집 냉장고</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Jua', sans-serif; }
+        .nook-shadow { box-shadow: 4px 4px 0px 0px rgba(74, 74, 74, 0.2); }
+        .nook-card:active { transform: translateY(2px); box-shadow: 2px 2px 0px 0px rgba(74, 74, 74, 0.2); }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .modal { transition: opacity 0.25s ease; }
+        body.modal-active { overflow: hidden !important; }
+        .meal-col { min-width: 180px; flex: 1; }
+    </style>
+</head>
+<body class="bg-[#FDFCF0] text-[#4A4A4A] h-screen flex flex-col overflow-hidden select-none">
+
+    <header class="bg-[#7DE2D1] p-4 flex justify-between items-center border-b-4 border-white shadow-md z-20 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="bg-white p-2 rounded-full border-2 border-[#4A4A4A]">
+                <i data-lucide="snowflake" class="text-[#7DE2D1] w-8 h-8 fill-current"></i>
+            </div>
+            <div>
+                <h1 class="text-3xl text-white drop-shadow-md tracking-wide">Project FIFO</h1>
+                <p class="text-sm text-white opacity-90">우리집 냉장고 파먹기</p>
+            </div>
+        </div>
+        <div onclick="toggleUrgent()" class="bg-[#FDFCF0] px-4 py-2 rounded-2xl border-2 border-[#4A4A4A] nook-shadow flex items-center gap-2 cursor-pointer hover:bg-red-50 transition-colors">
+            <span class="text-red-500 font-bold">🚨 임박</span>
+            <span id="urgent-count" class="text-2xl font-bold">0</span>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden relative">
+        <nav class="w-24 md:w-64 bg-[#F2F0D8] border-r-4 border-white flex flex-col p-2 md:p-4 gap-3 overflow-y-auto hide-scroll shrink-0 z-10">
+            <button onclick="setStorage('MEAL', '주간 식단표')" class="w-full text-left p-3 md:p-4 rounded-2xl border-2 border-[#FF7043] bg-[#FFCCBC] nook-shadow transition-all flex flex-col md:flex-row items-center gap-2 hover:bg-[#FFAB91]">
+                <div class="text-2xl">🍽️</div>
+                <div class="hidden md:block"><div class="font-bold text-lg leading-none">식단표</div><div class="text-xs opacity-70">이번 주 메뉴</div></div>
+            </button>
+            <button onclick="setStorage('CART', '장바구니')" class="w-full text-left p-3 md:p-4 rounded-2xl border-2 border-[#FFB347] bg-[#FFF8E1] nook-shadow transition-all flex flex-col md:flex-row items-center gap-2 hover:bg-[#FFE0B2]">
+                <div class="text-2xl">🛒</div>
+                <div class="hidden md:block"><div class="font-bold text-lg leading-none">장바구니</div><div class="text-xs opacity-70">구매 목록</div></div>
+            </button>
+            <hr class="border-gray-300 my-1">
+            <div id="storage-tabs" class="space-y-3"></div>
+            <button onclick="openModal('storage-modal')" class="w-full text-left p-3 rounded-2xl border-2 border-dashed border-gray-400 text-gray-400 hover:bg-gray-100 flex items-center justify-center gap-2">
+                <i data-lucide="plus" class="w-4 h-4"></i> 장소 추가
+            </button>
+        </nav>
+
+        <div class="flex-1 flex flex-col overflow-hidden bg-[#FDFCF0]">
+            <div class="p-4 md:p-6 pb-2 shrink-0 z-10 bg-[#FDFCF0] shadow-sm relative">
+                <div class="flex justify-between items-end mb-4">
+                    <div class="flex items-end gap-4">
+                        <h2 id="current-storage-title" class="text-3xl font-bold text-[#4A4A4A]">전체보기</h2>
+                        
+                        <div id="user-toggle" class="hidden flex gap-2">
+                            <button id="btn-user-1" onclick="setUser('선주')" class="px-3 py-1 rounded-full border-2 border-gray-300 text-gray-400 bg-white hover:bg-gray-50 transition-all text-sm font-bold">👩 선주</button>
+                            <button id="btn-user-2" onclick="setUser('동수')" class="px-3 py-1 rounded-full border-2 border-gray-300 text-gray-400 bg-white hover:bg-gray-50 transition-all text-sm font-bold">👨 동수</button>
+                        </div>
+                    </div>
+                    
+                    <div id="week-nav" class="hidden flex items-center gap-3 bg-white px-3 py-1.5 rounded-xl border-2 border-gray-300 shadow-sm">
+                        <button onclick="changeWeek(-7)" class="p-1 hover:bg-gray-100 rounded-lg"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+                        <div class="flex flex-col items-center">
+                            <span id="week-range-text" class="font-bold text-sm"></span>
+                            <div class="relative">
+                                <label class="text-xs text-blue-500 cursor-pointer hover:underline flex items-center gap-1"><i data-lucide="calendar" class="w-3 h-3"></i> 날짜 이동</label>
+                                <input type="date" class="absolute top-0 left-0 opacity-0 w-full h-full cursor-pointer" onchange="jumpToWeek(this.value)">
+                            </div>
+                        </div>
+                        <button onclick="changeWeek(7)" class="p-1 hover:bg-gray-100 rounded-lg"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+                    </div>
+
+                    <div id="simple-date" class="text-sm text-gray-500">오늘: <span id="today-date" class="font-bold"></span></div>
+                </div>
+                <div id="category-filter-bar" class="flex gap-2 flex-wrap items-center"></div>
+            </div>
+
+            <main class="flex-1 overflow-y-auto overflow-x-hidden p-6 pt-8 pb-24">
+                <div id="item-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-6"></div>
+                <div id="meal-view" class="hidden h-full overflow-x-auto overflow-y-hidden pb-4">
+                    <div id="weekly-plan-container" class="flex gap-4 h-full px-2"></div>
+                </div>
+            </main>
+        </div>
+
+        <button id="add-btn" onclick="openAddModal()" class="absolute bottom-8 right-8 bg-[#FFB347] text-white w-16 h-16 rounded-full border-4 border-white shadow-lg flex items-center justify-center hover:scale-110 transition-transform z-30 nook-shadow">
+            <i data-lucide="plus" class="w-10 h-10"></i>
+        </button>
+    </div>
+
+    <div id="item-modal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
+        <div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="closeModal('item-modal')"></div>
+        <div class="modal-container bg-white w-11/12 md:max-w-md mx-auto rounded-3xl shadow-lg z-50 overflow-y-auto border-4 border-[#4A4A4A]">
+            <div class="modal-content py-4 px-6 relative">
+                <div class="flex justify-between items-center pb-3">
+                    <p id="item-modal-title" class="text-2xl font-bold text-[#7DE2D1]">식재료 등록</p>
+                    <div class="cursor-pointer" onclick="closeModal('item-modal')"><i data-lucide="x"></i></div>
+                </div>
+                <div class="space-y-4 my-4">
+                    <div><label class="block text-sm font-bold mb-1 text-gray-600">이름</label><input id="input-name" type="text" placeholder="예: 스팸" class="w-full border-2 border-gray-200 rounded-xl p-3 focus:outline-none focus:border-[#7DE2D1]"></div>
+                    <div class="flex gap-2">
+                        <div class="flex-1"><label class="block text-sm font-bold mb-1 text-gray-600">수량</label><input id="input-qty" type="text" placeholder="1개" class="w-full border-2 border-gray-200 rounded-xl p-3 focus:outline-none focus:border-[#7DE2D1]"></div>
+                        <div class="flex-1"><label class="block text-sm font-bold mb-1 text-gray-600">유통기한</label><input id="input-exp" type="date" class="w-full border-2 border-gray-200 rounded-xl p-3 focus:outline-none focus:border-[#7DE2D1]"></div>
+                    </div>
+                    <div><label class="block text-sm font-bold mb-1 text-gray-600">보관 장소</label><select id="input-storage" class="w-full border-2 border-gray-200 rounded-xl p-3 bg-white"></select></div>
+                    <div><label class="block text-sm font-bold mb-1 text-gray-600">카테고리</label><select id="input-cat" class="w-full border-2 border-gray-200 rounded-xl p-3 bg-white"></select></div>
+                </div>
+                <button onclick="saveItem()" class="w-full py-3 bg-[#7DE2D1] text-white rounded-xl font-bold shadow-md">저장하기</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="meal-modal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
+        <div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="closeModal('meal-modal')"></div>
+        <div class="modal-container bg-white w-11/12 md:max-w-md mx-auto rounded-3xl shadow-lg z-50 border-4 border-[#4A4A4A]">
+            <div class="modal-content py-4 px-6 relative">
+                <div class="flex justify-between items-center pb-3">
+                    <p id="meal-modal-title" class="text-2xl font-bold text-[#FF7043]">메뉴 등록</p>
+                    <div class="cursor-pointer" onclick="closeModal('meal-modal')"><i data-lucide="x"></i></div>
+                </div>
+                <div class="flex justify-center gap-2 mb-4 bg-gray-100 p-1 rounded-xl">
+                    <button id="modal-user-1" onclick="setModalUser('선주')" class="flex-1 py-2 rounded-lg text-sm font-bold transition-all bg-white shadow-sm">👩 선주</button>
+                    <button id="modal-user-2" onclick="setModalUser('동수')" class="flex-1 py-2 rounded-lg text-sm font-bold transition-all text-gray-400">👨 동수</button>
+                    <button id="modal-user-all" onclick="setModalUser('함께')" class="flex-1 py-2 rounded-lg text-sm font-bold transition-all text-gray-400">👫 함께</button>
+                </div>
+                <div class="flex justify-end mb-2"><button id="btn-eat-out" onclick="toggleEatOut()" class="px-3 py-1 rounded-full border-2 border-gray-300 text-gray-500 text-sm font-bold hover:bg-gray-100 flex items-center gap-1 transition-all"><span>🥡</span> 외식하기</button></div>
+                <input id="meal-input" type="text" placeholder="메뉴 이름" class="w-full border-2 border-gray-200 rounded-xl p-3 text-lg mb-4 focus:outline-none focus:border-[#FF7043]">
+                <div id="fridge-section" class="bg-blue-50 p-3 rounded-xl border-2 border-blue-100 mb-4 transition-all"><p class="text-xs font-bold text-blue-500 mb-2">🧊 냉장고 재료 쓰기</p><div id="inventory-list" class="flex flex-wrap gap-2 max-h-32 overflow-y-auto"></div></div>
+                <div id="eat-out-desc" class="hidden bg-orange-50 p-3 rounded-xl border-2 border-orange-100 mb-4"><p class="text-xs font-bold text-orange-500 mb-2">😋 무엇을 드셨나요?</p><p class="text-sm text-gray-500">메뉴 이름이나 식당 이름을 위에 적어주세요.</p></div>
+                <div class="flex gap-2"><button onclick="deleteMeal()" class="px-4 py-3 bg-gray-200 text-gray-500 rounded-xl font-bold">삭제</button><button onclick="saveMeal()" class="flex-1 px-6 py-3 bg-[#FF7043] text-white rounded-xl font-bold shadow-md">저장</button></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="cat-modal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50"><div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="closeModal('cat-modal')"></div><div class="modal-container bg-white w-10/12 md:max-w-sm mx-auto rounded-3xl shadow-lg z-50 border-4 border-[#4A4A4A]"><div class="modal-content py-4 px-6 relative"><div class="flex justify-between items-center pb-3"><p class="text-xl font-bold text-[#FFB347]">새 카테고리</p><div class="cursor-pointer" onclick="closeModal('cat-modal')"><i data-lucide="x"></i></div></div><div class="flex gap-2 my-4"><input id="cat-icon" type="text" placeholder="icon" class="w-1/3 border-2 border-gray-200 rounded-xl p-3 text-center text-2xl"><input id="cat-name" type="text" placeholder="이름" class="w-2/3 border-2 border-gray-200 rounded-xl p-3"></div><button onclick="saveNewCategory()" class="w-full py-3 bg-[#FFB347] text-white rounded-xl font-bold shadow-md">만들기</button></div></div></div>
+    <div id="storage-modal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50"><div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="closeModal('storage-modal')"></div><div class="modal-container bg-white w-10/12 md:max-w-sm mx-auto rounded-3xl shadow-lg z-50 border-4 border-[#4A4A4A]"><div class="modal-content py-4 px-6 relative"><div class="flex justify-between items-center pb-3"><p class="text-xl font-bold text-gray-500">새 보관 장소</p><div class="cursor-pointer" onclick="closeModal('storage-modal')"><i data-lucide="x"></i></div></div><div class="flex gap-2 my-4"><input id="storage-icon" type="text" placeholder="icon" class="w-1/3 border-2 border-gray-200 rounded-xl p-3 text-center text-2xl"><input id="storage-name" type="text" placeholder="이름" class="w-2/3 border-2 border-gray-200 rounded-xl p-3"></div><button onclick="saveNewStorage()" class="w-full py-3 bg-gray-500 text-white rounded-xl font-bold shadow-md">만들기</button></div></div></div>
+    <div id="use-qty-modal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-[60]"><div class="modal-overlay absolute w-full h-full bg-black opacity-30" onclick="closeModal('use-qty-modal')"></div><div class="modal-container bg-white w-10/12 md:max-w-sm mx-auto rounded-2xl shadow-xl z-50 p-6 border-4 border-[#FF7043] relative"><div onclick="closeModal('use-qty-modal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 cursor-pointer"><i data-lucide="x"></i></div><p class="text-lg font-bold mb-2">몇 개 사용하시나요?</p><p id="use-qty-name" class="text-sm text-gray-500 mb-4"></p><input id="use-qty-input" type="number" value="1" class="w-full border-2 border-gray-300 rounded-xl p-3 text-center text-xl mb-4"><button onclick="confirmUseQty()" class="w-full py-3 bg-[#FF7043] text-white rounded-xl font-bold">사용하기</button></div></div>
+    <div id="delete-confirm-modal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-[70]"><div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="closeModal('delete-confirm-modal')"></div><div class="modal-container bg-white w-10/12 md:max-w-sm mx-auto rounded-3xl shadow-lg z-50 border-4 border-[#4A4A4A] p-6 text-center relative"><div onclick="closeModal('delete-confirm-modal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 cursor-pointer"><i data-lucide="x"></i></div><div class="text-4xl mb-2">🗑️</div><p class="text-xl font-bold mb-2">다 쓰셨네요!</p><p class="text-sm text-gray-500 mb-4">장바구니에 담을까요?</p><div class="flex flex-col gap-3 mt-4"><button onclick="moveToCart()" class="w-full py-3 bg-[#FFB347] text-white rounded-xl font-bold border-2 border-[#E5A140]">🛒 네, 담을래요</button><button onclick="confirmDelete()" class="w-full py-3 bg-gray-200 text-gray-600 rounded-xl font-bold border-2 border-gray-300">🗑️ 아니요, 삭제만</button></div></div></div>
+    <div id="restock-modal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50"><div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="closeModal('restock-modal')"></div><div class="modal-container bg-white w-10/12 md:max-w-sm mx-auto rounded-3xl shadow-lg z-50 border-4 border-[#4A4A4A] p-6 relative"><div onclick="closeModal('restock-modal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 cursor-pointer"><i data-lucide="x"></i></div><p class="text-xl font-bold mb-4 text-[#7DE2D1]">언제까지 먹을까요?</p><input id="restock-exp" type="date" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-4"><button onclick="completeRestock()" class="w-full py-3 bg-[#7DE2D1] text-white rounded-xl font-bold shadow-md">냉장고에 넣기</button></div></div>
+
+    <script>
+        const API_BASE = "http://localhost:5001/api";
+        
+        let inventory=[], cart=[], categoryList=[], storageList=[], mealPlan=[];
+        let currentStorage='ALL', currentCategory='ALL';
+        let isUrgentMode=false, targetItem=null, targetUseId=null;
+        let editingItemId = null;
+        let currentUser = '선주';
+        let modalUser = '선주'; 
+
+        // ✅ 한국 시간(KST) 구하기 함수
+        function getKSTNow() {
+            const now = new Date();
+            const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+            return new Date(utc + (9 * 60 * 60 * 1000));
+        }
+
+        // ✅ 날짜 포맷 함수 (YYYY-MM-DD)
+        function formatDate(date) {
+            const d = new Date(date);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // 날짜 초기화 (KST 기준)
+        let today = getKSTNow();
+        let dayNum = today.getDay() || 7; 
+        let currentWeekStart = new Date(today);
+        currentWeekStart.setHours(0,0,0,0);
+        currentWeekStart.setDate(currentWeekStart.getDate() - dayNum + 1);
+
+        async function init() {
+            document.getElementById('today-date').innerText = formatDate(today);
+            await Promise.all([fetchStorages(), fetchCategories(), fetchInventory(), fetchCart(), fetchMeals()]);
+            renderTabs(); updateUrgentCount(); setUser('선주');
+        }
+
+        async function fetchStorages() { try{const r=await fetch(`${API_BASE}/storages`);storageList=await r.json();renderTabs();renderModalOptions();}catch{} }
+        async function fetchCategories() { try{const r=await fetch(`${API_BASE}/categories`);categoryList=await r.json();renderCategoryFilters();renderModalOptions();}catch{} }
+        async function fetchInventory() { try{const r=await fetch(`${API_BASE}/inventory`);inventory=await r.json();renderItems();updateUrgentCount();}catch{} }
+        async function fetchCart() { try{const r=await fetch(`${API_BASE}/cart`);cart=await r.json();renderItems();}catch{} }
+        async function fetchMeals() { try{const r=await fetch(`${API_BASE}/meals`);mealPlan=await r.json();renderWeeklyMeals();}catch{} }
+
+        // --- Render Items ---
+        function toggleUrgent() {
+            if (currentStorage === 'MEAL' || currentStorage === 'CART') setStorage('ALL', '전체보기');
+            isUrgentMode = !isUrgentMode;
+            const title = document.getElementById('current-storage-title');
+            if (isUrgentMode) { title.innerHTML = "<span class='text-red-500'>🚨 임박 제품 모아보기</span>"; title.classList.add('animate-pulse'); } 
+            else { title.innerText = getStorageName(currentStorage) || '전체보기'; title.classList.remove('animate-pulse'); }
+            renderItems();
+        }
+
+        function renderItems() {
+            const container = document.getElementById('item-grid');
+            if (currentStorage === 'CART') {
+                if(cart.length===0){container.innerHTML=`<div class="col-span-full text-center py-20 text-gray-400">장바구니가 비었어요</div>`; return;}
+                container.innerHTML = cart.map(i=>`<div class="bg-white rounded-2xl border-2 border-[#FFB347] p-4 flex justify-between shadow-sm col-span-full md:col-span-2"><div class="flex gap-4"><div class="text-3xl bg-orange-50 p-2 rounded-xl">${getItemIcon(i.cat)}</div><div><h3 class="font-bold text-lg">${i.name}</h3><p class="text-sm text-gray-400">${i.qty} | ${getStorageName(i.storage)}</p></div></div><div class="flex gap-2"><button onclick="openRestockModal(${i.id})" class="bg-[#7DE2D1] text-white px-3 rounded-lg font-bold text-sm">✅ 구매</button><button onclick="deleteFromCart(${i.id})" class="text-gray-400 p-2"><i data-lucide="trash-2"></i></button></div></div>`).join('');
+            } else {
+                let filtered = currentStorage==='ALL' ? inventory : inventory.filter(i=>i.storage===currentStorage);
+                if(currentCategory!=='ALL') filtered = filtered.filter(i=>i.cat===currentCategory);
+                if(isUrgentMode) filtered = filtered.filter(i => { const d = getDDay(i.exp); return d >= 0 && d <= 14; });
+                filtered.sort((a,b)=>(a.exp?getDDay(a.exp):999)-(b.exp?getDDay(b.exp):999));
+                if(filtered.length===0){container.innerHTML=`<div class="col-span-full text-center py-20 text-gray-400">텅 비었어요!</div>`; return;}
+                container.innerHTML = filtered.map(i=>{
+                    const d=getDDay(i.exp); let cls="bg-green-100 text-green-700 border-green-500", txt=i.exp?`D-${d}`:"상시";
+                    if(d<0){txt="만료";cls="bg-gray-300 text-gray-600 border-gray-500";} else if(d<=7){txt=`D-${d} 🚨`;cls="bg-red-100 text-red-600 border-red-500 animate-pulse font-bold";} else if(d<=30){cls="bg-yellow-100 text-yellow-700 border-yellow-500";}
+                    return `<div class="bg-white rounded-3xl border-2 border-[#4A4A4A] p-4 flex flex-col gap-2 relative nook-shadow nook-card group h-full justify-between z-0 hover:z-10"><div class="absolute -top-3 -right-2 px-2 py-1 rounded-full border-2 text-xs font-bold ${cls} z-20 shadow-sm">${txt}</div><div><div class="flex justify-center my-2 text-4xl">${getItemIcon(i.cat)}</div><h3 class="text-lg font-bold text-center">${i.name}</h3><p class="text-sm text-gray-400 text-center">${i.qty}</p></div><div class="mt-3 pt-3 border-t-2 border-dashed border-gray-200 flex justify-between items-center text-xs"><span class="font-mono text-gray-500">${i.exp||'-'}</span><div class="flex gap-1"><button onclick="event.stopPropagation(); openEditModal(${i.id})" class="text-gray-400 hover:text-blue-500 p-1 hover:bg-blue-50 rounded">✏️</button><button onclick="askDelete(${i.id})" class="text-red-400 hover:text-red-600 p-1 hover:bg-red-50 rounded"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div></div>`;
+                }).join('');
+            }
+            lucide.createIcons();
+        }
+
+        // --- Weekly Meal Plan ---
+        function changeWeek(days){currentWeekStart.setDate(currentWeekStart.getDate()+days); renderWeeklyMeals();}
+        function jumpToWeek(d){if(!d)return; const t=new Date(d); const dNum=t.getDay()||7; t.setDate(t.getDate()-dNum+1); currentWeekStart=t; renderWeeklyMeals();}
+        function setUser(name) {
+            currentUser = name;
+            const btn1 = document.getElementById('btn-user-1'); const btn2 = document.getElementById('btn-user-2');
+            const active = "px-3 py-1 rounded-full border-2 border-[#FF7043] bg-[#FFCCBC] text-[#D84315] transition-all text-sm font-bold shadow-sm";
+            const inactive = "px-3 py-1 rounded-full border-2 border-gray-300 text-gray-400 bg-white hover:bg-gray-50 transition-all text-sm font-bold";
+            if (name === '선주') { btn1.className = active; btn2.className = inactive; } else { btn1.className = inactive; btn2.className = active; }
+            renderWeeklyMeals();
+        }
+        function renderWeeklyMeals(){
+            const c=document.getElementById('weekly-plan-container'); c.innerHTML='';
+            const e=new Date(currentWeekStart); e.setDate(e.getDate()+6);
+            document.getElementById('week-range-text').innerText=`${e.getMonth()+1}.${e.getDate()}`; // 간소화
+            const types=['아침','점심','간식','저녁'], colors=['blue','green','orange','indigo'], todayStr = formatDate(today);
+            
+            // 날짜 범위 표시
+            const sm = String(currentWeekStart.getMonth()+1).padStart(2,'0'); const sd = String(currentWeekStart.getDate()).padStart(2,'0');
+            const em = String(e.getMonth()+1).padStart(2,'0'); const ed = String(e.getDate()).padStart(2,'0');
+            document.getElementById('week-range-text').innerText = `${sm}.${sd} ~ ${em}.${ed}`;
+
+            for(let i=0;i<7;i++){
+                const d=new Date(currentWeekStart); d.setDate(d.getDate()+i); const ds=formatDate(d);
+                const dayName = ['일','월','화','수','목','금','토'][d.getDay()];
+                let h=`<div class="meal-col flex flex-col gap-3 h-full overflow-y-auto"><div class="text-center p-2 rounded-xl border-2 ${ds===todayStr?'bg-[#FFCCBC] border-[#FF7043] text-[#D84315]':'bg-white border-gray-200'}"><span class="font-bold text-lg">${ds.slice(5)} (${dayName})</span></div>`;
+                types.forEach((t,idx)=>{
+                    const m=mealPlan.find(x=>x.date===ds && x.type===t && x.owner===currentUser), cl=colors[idx];
+                    const isOut = m && m.menu.startsWith('[외식]');
+                    const menuTxt = m ? (isOut ? m.menu.replace('[외식]', '🥡') : m.menu) : '터치해서 등록';
+                    const txtClass = m ? (isOut ? 'text-orange-500 font-bold' : 'text-gray-700 font-bold') : 'text-gray-300';
+                    h+=`<div onclick="openMealModal('${ds}','${t}')" class="bg-white rounded-2xl border-2 border-${cl}-200 p-4 relative cursor-pointer hover:bg-${cl}-50 transition-all shadow-sm group"><div class="absolute -top-3 -left-2 bg-${cl}-100 text-${cl}-600 px-3 py-0.5 rounded-full text-xs font-bold border border-${cl}-200">${t}</div><div class="mt-2 text-center text-lg ${txtClass} break-keep">${menuTxt}</div></div>`;
+                });
+                c.innerHTML+=h+`</div>`;
+            }
+        }
+        
+        // --- Meal Modal & Logic ---
+        let editingMealDate="", editingMealType="", isEatingOut=false;
+        function openMealModal(d,t){ 
+            editingMealDate=d; editingMealType=t; isEatingOut=false;
+            document.getElementById('meal-modal-title').innerText=`${d} ${t}`;
+            setModalUser(currentUser);
+            const m=mealPlan.find(x=>x.date===d && x.type===t && x.owner===currentUser); 
+            let menuVal = m ? m.menu : '';
+            if(menuVal.startsWith('[외식]')) { isEatingOut = true; menuVal = menuVal.replace('[외식] ', ''); }
+            document.getElementById('meal-input').value = menuVal;
+            renderEatOutUI();
+            document.getElementById('inventory-list').innerHTML=inventory.map(i=>`<button onclick="tryUseItem(${i.id},'${i.name}','${i.qty}')" class="bg-white border border-blue-200 px-2 py-1 rounded-lg text-sm text-gray-600 hover:bg-blue-100 flex items-center gap-1">${i.name} <span class="text-xs bg-gray-100 rounded px-1">${i.qty}</span></button>`).join(''); 
+            const modal = document.getElementById('meal-modal'); modal.classList.remove('opacity-0', 'pointer-events-none'); document.body.classList.add('modal-active');
+        }
+        function setModalUser(user) {
+            modalUser = user;
+            const btn1 = document.getElementById('modal-user-1'); const btn2 = document.getElementById('modal-user-2'); const btnAll = document.getElementById('modal-user-all');
+            const active = "bg-[#FF7043] text-white shadow-md"; const inactive = "bg-gray-100 text-gray-500 hover:bg-gray-200";
+            btn1.className = `flex-1 py-2 rounded-lg text-sm font-bold transition-all ${user==='선주'?active:inactive}`;
+            btn2.className = `flex-1 py-2 rounded-lg text-sm font-bold transition-all ${user==='동수'?active:inactive}`;
+            btnAll.className = `flex-1 py-2 rounded-lg text-sm font-bold transition-all ${user==='함께'?active:inactive}`;
+        }
+        function toggleEatOut() { isEatingOut = !isEatingOut; renderEatOutUI(); }
+        function renderEatOutUI() {
+            const btn = document.getElementById('btn-eat-out'); const fridge = document.getElementById('fridge-section'); const desc = document.getElementById('eat-out-desc'); const input = document.getElementById('meal-input');
+            if (isEatingOut) {
+                btn.className = "px-3 py-1 rounded-full border-2 border-orange-400 bg-orange-100 text-orange-600 text-sm font-bold flex items-center gap-1 transition-all"; fridge.classList.add('hidden'); desc.classList.remove('hidden'); input.placeholder = "식당 이름이나 메뉴를 입력하세요";
+            } else {
+                btn.className = "px-3 py-1 rounded-full border-2 border-gray-300 text-gray-500 text-sm font-bold hover:bg-gray-100 flex items-center gap-1 transition-all"; fridge.classList.remove('hidden'); desc.classList.add('hidden'); input.placeholder = "메뉴 이름 (예: 김치찌개)";
+            }
+        }
+        async function saveMeal(){
+            let menu = document.getElementById('meal-input').value; if (!menu) return deleteMeal();
+            if (isEatingOut) menu = `[외식] ${menu}`;
+            await fetch(`${API_BASE}/meals`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:editingMealDate,type:editingMealType,menu:menu, owner:modalUser})}); 
+            closeModal('meal-modal'); fetchMeals();
+        }
+        async function deleteMeal(){ await fetch(`${API_BASE}/meals?date=${editingMealDate}&type=${editingMealType}&owner=${modalUser}`,{method:'DELETE'}); closeModal('meal-modal'); fetchMeals(); }
+
+        // --- Helpers ---
+        function setStorage(id, name) { 
+            currentStorage = id; currentCategory = 'ALL'; isUrgentMode=false; document.getElementById('current-storage-title').innerText = name; 
+            const els = { grid: document.getElementById('item-grid'), mealView: document.getElementById('meal-view'), addBtn: document.getElementById('add-btn'), filterBar: document.getElementById('category-filter-bar'), weekNav: document.getElementById('week-nav'), simpleDate: document.getElementById('simple-date'), userToggle: document.getElementById('user-toggle') }; 
+            els.grid.classList.remove('hidden'); els.mealView.classList.add('hidden'); els.addBtn.classList.remove('hidden'); els.filterBar.classList.remove('hidden'); els.weekNav.classList.add('hidden'); els.simpleDate.classList.remove('hidden'); els.userToggle.classList.add('hidden');
+            if (id === 'MEAL') { els.grid.classList.add('hidden'); els.mealView.classList.remove('hidden'); els.addBtn.classList.add('hidden'); els.filterBar.classList.add('hidden'); els.weekNav.classList.remove('hidden'); els.simpleDate.classList.add('hidden'); els.userToggle.classList.remove('hidden'); renderWeeklyMeals(); } 
+            else if (id === 'CART') { els.addBtn.classList.add('hidden'); els.filterBar.classList.add('hidden'); fetchCart(); } else { fetchInventory(); } renderTabs(); 
+        }
+        function renderTabs(){
+            const container = document.getElementById('storage-tabs');
+            let html = `<button onclick="setStorage('ALL', '전체보기')" class="w-full text-left p-3 md:p-4 rounded-2xl border-2 border-[#4A4A4A] nook-shadow transition-all flex flex-col md:flex-row items-center gap-2 ${currentStorage === 'ALL' ? 'bg-[#7DE2D1] text-white -translate-y-1' : 'bg-white hover:bg-gray-50'}"><div class="text-2xl">🏠</div><div class="hidden md:block"><div class="font-bold text-lg leading-none">전체보기</div></div></button>`;
+            html += storageList.map(s=>`<button onclick="setStorage('${s.id}','${s.name}')" class="w-full text-left p-3 md:p-4 rounded-2xl border-2 border-[#4A4A4A] nook-shadow transition-all flex flex-col md:flex-row items-center gap-2 ${currentStorage===s.id?'bg-[#7DE2D1] text-white -translate-y-1':'bg-white hover:bg-gray-50'}"><div class="text-2xl">${s.icon}</div><div class="hidden md:block"><div class="font-bold text-lg leading-none">${s.name}</div></div></button>`).join('');
+            container.innerHTML = html;
+        }
+        
+        function askDelete(id) {
+            targetItem = inventory.find(i => i.id === id);
+            const match = targetItem.qty.match(/(\d+)/);
+            if (match && parseInt(match[0]) >= 2) {
+                targetUseId = id; 
+                document.getElementById('use-qty-name').innerText = `${targetItem.name} (현재 ${targetItem.qty})`;
+                document.getElementById('use-qty-input').value = 1;
+                const modal = document.getElementById('use-qty-modal');
+                modal.classList.remove('opacity-0', 'pointer-events-none');
+                document.body.classList.add('modal-active');
+            } else {
+                const modal = document.getElementById('delete-confirm-modal');
+                modal.classList.remove('opacity-0', 'pointer-events-none');
+                document.body.classList.add('modal-active');
+            }
+        }
+
+        // ... (나머지 기존 함수들) ...
+        function tryUseItem(id,n,q){if(/^\d+$/.test(q)){targetUseId=id;document.getElementById('use-qty-name').innerText=`${n} (${q})`;document.getElementById('use-qty-input').value=1;const m=document.getElementById('use-qty-modal');m.classList.remove('opacity-0','pointer-events-none');document.body.classList.add('modal-active');}else{const inp=document.getElementById('meal-input');inp.value=inp.value?`${inp.value}, ${n}`:n;}}
+        async function confirmUseQty(){const amt=document.getElementById('use-qty-input').value; closeModal('use-qty-modal'); const res=await fetch(`${API_BASE}/inventory/use`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:targetUseId,amount:amt})}); const r=await res.json(); if(r.status==='depleted'){targetItem=inventory.find(i=>i.id===targetUseId);closeModal('meal-modal');openModal('delete-confirm-modal');}else{fetchInventory();const i=inventory.find(x=>x.id===targetUseId);if(i)document.getElementById('meal-input').value+=(document.getElementById('meal-input').value?', ':'')+i.name;}}
+        function openEditModal(id) { const item = inventory.find(i => i.id === id); if (!item) return; editingItemId = id; document.getElementById('item-modal-title').innerText = "식재료 수정"; document.getElementById('input-name').value = item.name; document.getElementById('input-qty').value = item.qty; document.getElementById('input-exp').value = item.exp || ""; document.getElementById('input-storage').value = item.storage; document.getElementById('input-cat').value = item.cat; const modal = document.getElementById('item-modal'); modal.classList.remove('opacity-0', 'pointer-events-none'); document.body.classList.add('modal-active'); }
+        function openAddModal() { editingItemId = null; document.getElementById('item-modal-title').innerText = "식재료 등록"; document.querySelectorAll('#item-modal input').forEach(i=>i.value=''); document.getElementById('input-exp').value = formatDate(today); const modal = document.getElementById('item-modal'); modal.classList.remove('opacity-0', 'pointer-events-none'); document.body.classList.add('modal-active'); }
+        async function saveItem() { const name = document.getElementById('input-name').value; const qty = document.getElementById('input-qty').value || "1개"; const exp = document.getElementById('input-exp').value; const storage = document.getElementById('input-storage').value; const cat = document.getElementById('input-cat').value; if (!name) { alert("이름을 입력하세요"); return; } const payload = { name, qty, exp, storage, cat }; const method = editingItemId ? 'PUT' : 'POST'; const url = editingItemId ? `${API_BASE}/inventory/${editingItemId}` : `${API_BASE}/inventory`; await fetch(url, { method: method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) }); closeModal('item-modal'); fetchInventory(); }
+        function renderCategoryFilters(){const d=document.getElementById('category-filter-bar'); let h=`<button onclick="setCategory('ALL')" class="px-3 py-1.5 rounded-full border-2 font-bold text-sm whitespace-nowrap transition-all flex items-center gap-1.5 mb-2 ${currentCategory==='ALL'?'bg-[#7DE2D1] text-white border-[#7DE2D1]':'bg-white text-gray-500 border-gray-300'}"><span>🔍</span><span>전체</span></button>`; h+=categoryList.map(c=>`<button onclick="setCategory('${c.name}')" class="px-3 py-1.5 rounded-full border-2 font-bold text-sm whitespace-nowrap transition-all flex items-center gap-1.5 mb-2 ${currentCategory===c.name?'bg-[#7DE2D1] text-white border-[#7DE2D1]':'bg-white text-gray-500 border-gray-300'}"><span>${c.icon}</span><span>${c.name}</span></button>`).join(''); h+=`<button onclick="openModal('cat-modal')" class="px-3 py-1.5 rounded-full border-2 border-dashed border-gray-400 text-gray-400 font-bold text-sm whitespace-nowrap hover:bg-gray-100 flex items-center gap-1 mb-2"><i data-lucide="plus" class="w-4 h-4"></i>추가</button>`; d.innerHTML=h;}
+        function setCategory(c){currentCategory=c;renderItems();}
+        function renderModalOptions(){document.getElementById('input-storage').innerHTML=storageList.map(s=>`<option value="${s.id}">${s.icon} ${s.name}</option>`).join(''); document.getElementById('input-cat').innerHTML=categoryList.map(c=>`<option value="${c.name}">${c.icon} ${c.name}</option>`).join('');}
+        function openModal(id){document.getElementById(id).classList.remove('opacity-0','pointer-events-none'); document.body.classList.add('modal-active'); if(id==='cat-modal'||id==='storage-modal') document.querySelectorAll(`#${id} input`).forEach(i=>i.value='');}
+        function closeModal(id){document.getElementById(id).classList.add('opacity-0','pointer-events-none'); document.body.classList.remove('modal-active'); if(id==='item-modal') editingItemId=null;}
+        function getDDay(d){if(!d)return 999;const target=new Date(d); target.setHours(0,0,0,0); const t=getKSTNow(); t.setHours(0,0,0,0); return Math.ceil((target-t)/(1000*60*60*24));}
+        function updateUrgentCount(){document.getElementById('urgent-count').innerText=inventory.filter(i=>getDDay(i.exp)>=0&&getDDay(i.exp)<=14).length;}
+        function getItemIcon(n){const f=categoryList.find(c=>c.name===n);return f?f.icon:'📦';}
+        function getStorageName(id){const s=storageList.find(t=>t.id===id);return s?s.name:id;}
+        async function saveNewCategory(){const n=document.getElementById('cat-name').value;if(!n)return;await fetch(`${API_BASE}/categories`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,icon:document.getElementById('cat-icon').value||'📦'})});closeModal('cat-modal');fetchCategories();}
+        async function saveNewStorage(){const n=document.getElementById('storage-name').value;if(!n)return;await fetch(`${API_BASE}/storages`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,icon:document.getElementById('storage-icon').value||'📦'})});closeModal('storage-modal');fetchStorages();}
+        async function confirmDelete(){if(targetItem){await fetch(`${API_BASE}/inventory/${targetItem.id}`,{method:'DELETE'});targetItem=null;closeModal('delete-confirm-modal');fetchInventory();}}
+        async function moveToCart(){if(targetItem){await fetch(`${API_BASE}/cart`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:targetItem.name,qty:targetItem.qty,storage:targetItem.storage,cat:targetItem.cat})});await fetch(`${API_BASE}/inventory/${targetItem.id}`,{method:'DELETE'});targetItem=null;closeModal('delete-confirm-modal');fetchInventory();alert("장바구니 이동!");}}
+        async function deleteFromCart(id){if(confirm('삭제?'))await fetch(`${API_BASE}/cart/${id}`,{method:'DELETE'});fetchCart();}
+        function openRestockModal(id){targetItem=cart.find(i=>i.id===id);document.getElementById('restock-exp').value=formatDate(today);openModal('restock-modal');}
+        async function completeRestock(){if(!targetItem)return;const exp=document.getElementById('restock-exp').value;await fetch(`${API_BASE}/inventory`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:targetItem.name,qty:targetItem.qty,storage:targetItem.storage,cat:targetItem.cat,exp})});await fetch(`${API_BASE}/cart/${targetItem.id}`,{method:'DELETE'});targetItem=null;closeModal('restock-modal');fetchCart();}
+
+        init();
+    </script>
+</body>
+</html>
